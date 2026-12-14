@@ -202,8 +202,42 @@ static void *PS4_LoadModule( const char *name )
 {
 	char path[512];
 	int32_t handle;
+	qboolean tried_direct = false;
 
-	if( name[0] == '/' )
+	// First try the exact path passed by the engine (e.g. /data/xash/<mod>/cl_dlls/client_*.prx).
+	// This is required for mods installed on writable storage outside /app0.
+	if( name && name[0] && PS4_FileExists( name ))
+	{
+		tried_direct = true;
+		Q_strncpy( path, name, sizeof( path ));
+		handle = (int32_t)sceKernelLoadStartModule( path, 0, NULL, 0, NULL, NULL );
+		if( handle >= 0 )
+		{
+			PS4_Log( "loaded module %s: 0x%x\n", path, handle );
+			// run global constructors, our startup code exports this, see 3rdparty/ps4compat/ps4_crtlib.c
+			{
+				void ( *init )( void ) = NULL;
+				int ( *shared )( void ) = NULL;
+
+				if( sceKernelDlsym( handle, "__ps4_module_init", (void **)&init ) >= 0 && init )
+					init( );
+				else
+					PS4_Log( "warning: %s has no __ps4_module_init, global constructors may not run\n", path );
+
+				// see 3rdparty/ps4compat/ps4_malloc.c
+				if( sceKernelDlsym( handle, "__ps4_heap_shared", (void **)&shared ) >= 0 && shared )
+					PS4_Log( "%s: %s heap\n", path, shared( ) ? "shared" : "own" );
+			}
+
+			PS4_LoadSymbols( handle, path );
+			return (void *)(intptr_t)( handle + 1 );
+		}
+
+		PS4_Log( "%s: sceKernelLoadStartModule (direct path) failed: 0x%08x\n", path, (uint32_t)handle );
+		// Fall through to /app0 and basedir fallbacks for compatibility.
+	}
+
+	if( name && name[0] == '/' )
 	{
 		Q_strncpy( path, name, sizeof( path ));
 	}
@@ -227,7 +261,8 @@ static void *PS4_LoadModule( const char *name )
 
 	if( !PS4_FileExists( path ))
 	{
-		PS4_LibraryError( "%s: file not found", path );
+		if( !tried_direct )
+			PS4_LibraryError( "%s: file not found", path );
 		return NULL;
 	}
 
@@ -235,6 +270,7 @@ static void *PS4_LoadModule( const char *name )
 
 	if( handle < 0 )
 	{
+		PS4_Log( "%s: sceKernelLoadStartModule failed: 0x%08x\n", path, (uint32_t)handle );
 		PS4_LibraryError( "%s: sceKernelLoadStartModule failed: 0x%08x", path, (uint32_t)handle );
 		return NULL;
 	}
@@ -244,7 +280,6 @@ static void *PS4_LoadModule( const char *name )
 	// run global constructors, our startup code exports this, see 3rdparty/ps4compat/ps4_crtlib.c
 	{
 		void ( *init )( void ) = NULL;
-
 		int ( *shared )( void ) = NULL;
 
 		if( sceKernelDlsym( handle, "__ps4_module_init", (void **)&init ) >= 0 && init )
