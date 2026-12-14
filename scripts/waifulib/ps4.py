@@ -214,6 +214,13 @@ class ps4_pkg(Task.Task):
 	def pkgtool(self, args):
 		cmd = self.env.PS4_PKGTOOL + args
 		env = dict(os.environ, DOTNET_SYSTEM_GLOBALIZATION_INVARIANT = '1')
+		# PkgTool.Core may link against an older OpenSSL than the host provides.
+		# Let the user point at extra library dirs (colon-separated) instead of
+		# patching the tool, e.g. PS4_PKGTOOL_LIBS=/opt/openssl1.1/lib
+		extra_ld = [p for p in env.get('PS4_PKGTOOL_LIBS', '').split(':') if p and os.path.isdir(p)]
+		if extra_ld:
+			old = env.get('LD_LIBRARY_PATH', '')
+			env['LD_LIBRARY_PATH'] = ':'.join(extra_ld + ([old] if old else []))
 		proc = subprocess.run(cmd, cwd = self.stage.abspath(), env = env, stdout = subprocess.PIPE, stderr = subprocess.STDOUT)
 
 		if proc.returncode:
