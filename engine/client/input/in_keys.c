@@ -127,7 +127,7 @@ static const keyname_t keynames[] =
 { "MODE",           K_MODE_BUTTON,         ""                },
 { "START",          K_START_BUTTON,        "cancelselect"    },
 { "STICK1",         K_LSTICK,              "+speed"          },
-{ "STICK2",         K_RSTICK,              "+duck"           },
+{ "STICK2",         K_RSTICK,              "impulse 100"     }, // Flashlight
 { "L1_BUTTON",      K_L1_BUTTON,           "+duck"           },
 { "R1_BUTTON",      K_R1_BUTTON,           "+attack"         },
 { "DPAD_UP",        K_DPAD_UP,             "impulse 201"     }, // Spray
