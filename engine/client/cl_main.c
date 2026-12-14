@@ -86,6 +86,7 @@ CVAR_DEFINE_AUTO( hud_utf8, "0", FCVAR_ARCHIVE, "Use utf-8 encoding for hud text
 CVAR_DEFINE_AUTO( ui_renderworld, "0", FCVAR_ARCHIVE, "render world when UI is visible" );
 static CVAR_DEFINE_AUTO( cl_maxframetime, "0", 0, "set deadline timer for client rendering to catch freezes" );
 CVAR_DEFINE_AUTO( cl_fixmodelinterpolationartifacts, "1", 0, "try to fix up models interpolation on a moving platforms (monsters on trains for example)" );
+CVAR_DEFINE_AUTO( cl_auto_duckjump, "1", FCVAR_ARCHIVE, "enable PS2-style crouch-jump when holding jump" );
 
 //
 // userinfo
@@ -756,6 +757,11 @@ static void CL_CreateCmd( void )
 	int       input_override;
 	int       ms;
 
+	// PS2-style crouch-jump state
+	static double ps2_jump_time = 0.0;
+	static qboolean ps2_jump_held = false;
+	static qboolean prev_jump_pressed = false;
+
 	if( cls.state <= ca_connected || cls.state == ca_cinematic )
 		return;
 
@@ -819,6 +825,40 @@ static void CL_CreateCmd( void )
 
 	input_override |= CL_ProcessOverviewCmds( &pcmd->cmd );
 	input_override |= CL_ProcessShowTexturesCmds( &pcmd->cmd );
+
+	// PS2-style crouch-jump when holding jump
+	if( active && !cls.demoplayback && !input_override && cl_auto_duckjump.value != 0.0f )
+	{
+		qboolean jump_pressed = ( cmd->buttons & IN_JUMP ) != 0;
+
+		// start on the rising edge of a jump while standing on ground
+		if( jump_pressed && !prev_jump_pressed && cl.local.onground != -1 )
+		{
+			ps2_jump_time = cl.time;
+			ps2_jump_held = true;
+		}
+
+		if( ps2_jump_held )
+		{
+			if( jump_pressed )
+			{
+				double elapsed = cl.time - ps2_jump_time;
+
+				// map change or cl.time reset
+				if( elapsed < 0.0 )
+					ps2_jump_held = false;
+				else if( elapsed > 0.20 )
+					cmd->buttons |= IN_DUCK;
+			}
+			else
+			{
+				// short press: no crouch, and release stops the crouch immediately
+				ps2_jump_held = false;
+			}
+		}
+	}
+
+	prev_jump_pressed = ( cmd->buttons & IN_JUMP ) != 0;
 
 	if(( cl.background && !cls.demoplayback ) || input_override || cls.changelevel )
 	{
@@ -3893,6 +3933,7 @@ static void CL_InitLocal( void )
 	Cvar_RegisterVariable( &ui_renderworld );
 	Cvar_RegisterVariable( &cl_maxframetime );
 	Cvar_RegisterVariable( &cl_fixmodelinterpolationartifacts );
+	Cvar_RegisterVariable( &cl_auto_duckjump );
 
 	// server commands
 	Cmd_AddCommand ("noclip", NULL, "enable or disable no clipping mode" );
