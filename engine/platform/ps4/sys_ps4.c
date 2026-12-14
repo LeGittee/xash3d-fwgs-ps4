@@ -40,6 +40,7 @@ GNU General Public License for more details.
 
 // optional command line, one or more arguments separated by whitespace
 #define PS4_CMDLINE_FILE "xash3d.cmdline"
+#define PS4_CMDLINE_FILE_ALT "xash3d_cmdline"
 #define PS4_DEFAULT_CMDLINE "-log -console"
 
 // everything printed by engine goes here, written without stdio buffering
@@ -238,41 +239,53 @@ int PS4_GetArgv( int in_argc, char **in_argv, char ***out_argv )
 
 	ps4_argv[argc++] = ( in_argc > 0 && in_argv[0] ) ? in_argv[0] : (char *)PS4_APP_DIR "/eboot.bin";
 
-	Q_snprintf( path, sizeof( path ), "%s/%s", ps4_basedir, PS4_CMDLINE_FILE );
-	FILE *f = fopen( path, "rb" );
-
-	if( f )
+	// Prefer the canonical cmdline file, but also accept legacy name used by older ports.
 	{
-		size_t len = fread( cmdline, 1, sizeof( cmdline ) - 1, f );
-		char *p = cmdline;
-
-		fclose( f );
-		cmdline[len] = 0;
-
-		for( int i = 0; argc < PS4_MAX_ARGV - 1; i++ )
+		const char *names[] = { PS4_CMDLINE_FILE, PS4_CMDLINE_FILE_ALT };
+		FILE *f = NULL;
+		path[0] = 0;
+		for( int n = 0; n < (int)(sizeof( names ) / sizeof( names[0] )); n++ )
 		{
-			p = COM_ParseFile( p, args[i], sizeof( args[i] ));
-
-			if( !p )
-				break;
-
-			ps4_argv[argc++] = args[i];
+			Q_snprintf( path, sizeof( path ), "%s/%s", ps4_basedir, names[n] );
+			f = fopen( path, "rb" );
+			if( f ) break;
+			path[0] = 0;
 		}
-	}
-	else
-	{
-		// the log is always written, so it's possible to see what went wrong;
-		// "-log -dev 2" in xash3d.cmdline gives verbose log and messages on screen
-		ps4_argv[argc++] = (char *)"-log";
-		ps4_argv[argc++] = (char *)"-console";
 
-		// create the file with defaults, so it can be found and edited
-		// (for example, "-language russian" mounts valve_russian)
-		f = fopen( path, "wb" );
 		if( f )
 		{
-			fputs( PS4_DEFAULT_CMDLINE "\n", f );
+			size_t len = fread( cmdline, 1, sizeof( cmdline ) - 1, f );
+			char *p = cmdline;
+
 			fclose( f );
+			cmdline[len] = 0;
+
+			for( int i = 0; argc < PS4_MAX_ARGV - 1; i++ )
+			{
+				p = COM_ParseFile( p, args[i], sizeof( args[i] ));
+
+				if( !p )
+					break;
+
+				ps4_argv[argc++] = args[i];
+			}
+		}
+		else
+		{
+			// the log is always written, so it's possible to see what went wrong;
+			// "-log -dev 2" in xash3d.cmdline gives verbose log and messages on screen
+			ps4_argv[argc++] = (char *)"-log";
+			ps4_argv[argc++] = (char *)"-console";
+
+			// create the file with defaults, so it can be found and edited
+			// (for example, "-language russian" mounts valve_russian)
+			Q_snprintf( path, sizeof( path ), "%s/%s", ps4_basedir, PS4_CMDLINE_FILE );
+			f = fopen( path, "wb" );
+			if( f )
+			{
+				fputs( PS4_DEFAULT_CMDLINE "\n", f );
+				fclose( f );
+			}
 		}
 	}
 
