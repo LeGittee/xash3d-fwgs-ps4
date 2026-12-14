@@ -50,6 +50,10 @@ GNU General Public License for more details.
 #include <vitasdk.h>
 #endif
 
+#if XASH_PS4
+#include <orbis/SystemService.h>
+#endif
+
 #include "menu_int.h" // _UPDATE_PAGE macro
 
 #include "library.h"
@@ -606,7 +610,7 @@ Returns true if execv-like syscall is available
 */
 qboolean Sys_CanRestart( void )
 {
-#if XASH_NSWITCH || XASH_PSVITA
+#if XASH_NSWITCH || XASH_PSVITA || XASH_PS4
 	return true;
 #elif XASH_IOS
 	return false;
@@ -678,7 +682,45 @@ qboolean Sys_NewInstance( const char *gamedir, const char *finalmsg )
 	char **newargs = calloc( host.argc + 4, sizeof( *newargs ));
 	int count = Sys_NewInstanceArgs( newargs, host.argc, host.argv, gamedir );
 
-#if XASH_NSWITCH
+#if XASH_PS4
+	{
+		// Persist selected game for next boot. PS4 launcher reads this file
+		// (see engine/platform/ps4/sys_ps4.c: PS4_GetArgv/PS4_CMDLINE_FILE).
+		// Preserve existing args and only replace/add -game; drop -changegame.
+		char cmdpath[MAX_OSPATH];
+		qboolean has_log = false, has_console = false;
+		FILE *f;
+
+		if( !PS4_GetBasePath( cmdpath, sizeof( cmdpath )) || COM_StringEmpty( cmdpath ))
+			Q_strncpy( cmdpath, "/data/xash", sizeof( cmdpath ));
+		Q_strncat( cmdpath, "/xash3d.cmdline", sizeof( cmdpath ));
+
+		f = fopen( cmdpath, "wb" );
+		if( f )
+		{
+			for( int i = 1; i < count; i++ )
+			{
+				if( !Q_strcmp( newargs[i], "-changegame" ))
+					continue;
+				if( !Q_strcmp( newargs[i], "-log" ))
+					has_log = true;
+				if( !Q_strcmp( newargs[i], "-console" ))
+					has_console = true;
+				fprintf( f, "%s ", newargs[i] );
+			}
+			// keep console/log defaults if they were not explicitly present
+			if( !has_log )
+				fprintf( f, "-log " );
+			if( !has_console )
+				fprintf( f, "-console " );
+			fputc( '\n', f );
+			fclose( f );
+		}
+	}
+	Host_ShutdownWithReason( finalmsg );
+	sceSystemServiceLoadExec( "exit", NULL );
+	return true;
+#elif XASH_NSWITCH
 	char cmdline[4096] = "";
 	const char *exe = host.argv[0]; // arg 0 is always the full NRO path
 
