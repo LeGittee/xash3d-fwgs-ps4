@@ -20,6 +20,8 @@ GNU General Public License for more details.
 #include "client.h"
 #include "platform/platform.h"
 
+#include <math.h>	// fabsf
+
 #ifndef SHRT_MAX
 #define SHRT_MAX 0x7FFF
 #endif
@@ -70,6 +72,7 @@ static CVAR_DEFINE_AUTO( joy_pitch,   "100.0", FCVAR_ARCHIVE | FCVAR_FILTERABLE,
 static CVAR_DEFINE_AUTO( joy_yaw,     "100.0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "joystick yaw sensitivity" );
 static CVAR_DEFINE_AUTO( joy_side,    "1.0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "joystick side sensitivity. Values from -1.0 to 1.0" );
 static CVAR_DEFINE_AUTO( joy_forward, "1.0", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "joystick forward sensitivity. Values from -1.0 to 1.0" );
+static CVAR_DEFINE_AUTO( joy_ps2_curves, "1", FCVAR_ARCHIVE, "use PS2-style cubic look and quadratic movement stick curves" );
 static CVAR_DEFINE_AUTO( joy_lt_threshold, "16384", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "left trigger threshold. Value from 0 to 32767");
 static CVAR_DEFINE_AUTO( joy_rt_threshold, "16384", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "right trigger threshold. Value from 0 to 32767" );
 static CVAR_DEFINE_AUTO( joy_side_key_threshold, "24576", FCVAR_ARCHIVE | FCVAR_FILTERABLE, "side axis key event emit threshold. Value from 0 to 32767" );
@@ -511,6 +514,27 @@ static void Joy_TouchpadMove( float *fw, float *side, float *dpitch, float *dyaw
 
 /*
 =============
+Joy_ApplyPS2Curve
+
+PS2/Gearbox response curves: cubic for look, quadratic for movement.
+Value is clamped to [-1.0, 1.0], the sign is preserved by both curves.
+=============
+*/
+static float Joy_ApplyPS2Curve( float val, qboolean look )
+{
+	val = bound( -1.0f, val, 1.0f );
+
+	if( joy_ps2_curves.value == 0.0f )
+		return val;
+
+	if( look )
+		return val * val * val; // cubic, keeps the sign
+
+	return val * fabsf( val ); // quadratic, keeps the sign
+}
+
+/*
+=============
 Joy_FinalizeMove
 
 Append movement from axis. Called everyframe
@@ -544,10 +568,12 @@ void Joy_FinalizeMove( float *fw, float *side, float *dpitch, float *dyaw )
 		ClearBits( joy_axis_binding.flags, FCVAR_CHANGED );
 	}
 
-	*fw     -= joy_forward.value * (float)joyaxis[JOY_AXIS_FWD ].val/(float)SHRT_MAX;  // must be form -1.0 to 1.0
-	*side   += joy_side.value    * (float)joyaxis[JOY_AXIS_SIDE].val/(float)SHRT_MAX;
-	*dpitch += joy_pitch.value * (float)joyaxis[JOY_AXIS_PITCH].val/(float)SHRT_MAX * host.realframetime;
-	*dyaw   -= joy_yaw.value   * (float)joyaxis[JOY_AXIS_YAW  ].val/(float)SHRT_MAX * host.realframetime;
+	// deadzone is already zeroed in Joy_ProcessStick(), the curve is applied on the
+	// normalized value and sensitivity comes after it
+	*fw     -= joy_forward.value * Joy_ApplyPS2Curve( (float)joyaxis[JOY_AXIS_FWD  ].val / (float)SHRT_MAX, false );
+	*side   += joy_side.value    * Joy_ApplyPS2Curve( (float)joyaxis[JOY_AXIS_SIDE ].val / (float)SHRT_MAX, false );
+	*dpitch += joy_pitch.value * Joy_ApplyPS2Curve( (float)joyaxis[JOY_AXIS_PITCH].val / (float)SHRT_MAX, true ) * host.realframetime;
+	*dyaw   -= joy_yaw.value   * Joy_ApplyPS2Curve( (float)joyaxis[JOY_AXIS_YAW  ].val / (float)SHRT_MAX, true ) * host.realframetime;
 
 	if( joy_gyro_enable.value && joy_have_gyro.value && (int)joy_calibrated.value == JOY_CALIBRATED )
 	{
@@ -941,6 +967,7 @@ void Joy_Init( void )
 	Cvar_RegisterVariable( &joy_yaw );
 	Cvar_RegisterVariable( &joy_side );
 	Cvar_RegisterVariable( &joy_forward );
+	Cvar_RegisterVariable( &joy_ps2_curves );
 
 	Cvar_RegisterVariable( &joy_lt_threshold );
 	Cvar_RegisterVariable( &joy_rt_threshold );

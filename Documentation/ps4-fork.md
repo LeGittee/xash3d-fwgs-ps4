@@ -17,6 +17,32 @@ reproduced on the client side, so it works with any mod and any game library:
 `cl_auto_duckjump 1` (archived, enabled by default) controls it, the checkbox is in
 **Configuration → Gamepad → Auto duck-jump**.
 
+## PS2 stick response curves
+
+`joy_ps2_curves 1` (archived, enabled by default) applies the Gearbox PS2 response curves to the
+sticks: cubic on the look axes (yaw/pitch) and a signed quadratic on the movement axes
+(forward/side). The curve is applied after the deadzone and before the sensitivity, and a value of
+`0` restores the linear response. The checkbox is **Configuration → Gamepad → PS2 stick curves**.
+
+## PS2 double-tap Long Jump
+
+The crouch-jump above is client-side, but the Long Jump requires the game library: only
+`CBasePlayer::Jump()` knows whether the player picked up the Long Jump module. The `hlsdk-portable`
+sources in this workspace implement the PS2 behaviour there:
+
+* the first jump from the ground records the time;
+* a second press of jump while in mid-air, between 0.05 s and 0.50 s after the first one, launches the
+  player along the view direction with the original Long Jump velocity (560 u/s along the view
+  direction, 299 u/s vertical, as in the Gearbox code) and plays the long-jump sound;
+* only one double-tap is allowed per jump, and the attempt is reset on the next ground jump.
+
+`sv_ps2_doublejump 1` (archived) controls it; the checkbox is
+**Configuration → Gamepad → PS2 double-tap Long Jump**. The engine keeps an archived copy of that
+cvar so the menu shows and saves it before a map is loaded, but it does not inject any buttons: the
+game library checks `m_fLongJump` itself, so mods without the module are unaffected. This needs the
+rebuilt `valve/dlls/hl_ps4_amd64.prx` (and its `.sym`) in `/data/xash`; game libraries are not part
+of the package.
+
 ## Gamepad deadzones
 
 **Configuration → Gamepad** has *Left stick deadzone* and *Right stick deadzone* sliders. They write

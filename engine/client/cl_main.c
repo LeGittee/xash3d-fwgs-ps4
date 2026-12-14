@@ -87,6 +87,9 @@ CVAR_DEFINE_AUTO( ui_renderworld, "0", FCVAR_ARCHIVE, "render world when UI is v
 static CVAR_DEFINE_AUTO( cl_maxframetime, "0", 0, "set deadline timer for client rendering to catch freezes" );
 CVAR_DEFINE_AUTO( cl_fixmodelinterpolationartifacts, "1", 0, "try to fix up models interpolation on a moving platforms (monsters on trains for example)" );
 CVAR_DEFINE_AUTO( cl_auto_duckjump, "1", FCVAR_ARCHIVE, "enable PS2-style crouch-jump when holding jump" );
+// storage for the game library option, so the menu can show and archive it
+// before the server library is loaded
+CVAR_DEFINE_AUTO( sv_ps2_doublejump, "1", FCVAR_ARCHIVE, "trigger Long Jump module by double-tapping jump (PS2 style)" );
 
 //
 // userinfo
@@ -3934,6 +3937,7 @@ static void CL_InitLocal( void )
 	Cvar_RegisterVariable( &cl_maxframetime );
 	Cvar_RegisterVariable( &cl_fixmodelinterpolationartifacts );
 	Cvar_RegisterVariable( &cl_auto_duckjump );
+	Cvar_RegisterVariable( &sv_ps2_doublejump );
 
 	// server commands
 	Cmd_AddCommand ("noclip", NULL, "enable or disable no clipping mode" );
