@@ -77,3 +77,7 @@
 	path = 3rdparty/openssl
 	update = none
 	url = https://github.com/openssl/openssl
+[submodule "hlsdk-portable"]
+	path = hlsdk-portable
+	url = https://github.com/LeGittee/hlsdk-portable.git
+	branch = mobile_hacks
