@@ -35,7 +35,7 @@ For more information, please refer to <http://unlicense.org/>
 extern "C" {
 #endif
 
-#define MOBILITY_API_VERSION 2
+#define MOBILITY_API_VERSION 3
 #define MOBILITY_CLIENT_EXPORT "HUD_MobilityInterface"
 
 #define VIBRATE_NORMAL (1U << 0) // just vibrate for given "life"
@@ -106,6 +106,10 @@ typedef struct mobile_engfuncs_s
 
 	// COM_ParseFile but with buffer size limit, len reports written size or -1 on overflow
 	char* (*pfnParseFile)( char *data, char *buf, const int size, unsigned int flags, int *len );
+
+	// vibration control with separate motors
+	// time -- duration in ms, low_freq -- large motor (0..0xFFFF), high_freq -- small motor (0..0xFFFF)
+	void (*pfnVibrate2)( float time, int low_freq, int high_freq, unsigned int flags );
 	// To be continued...
 } mobile_engfuncs_t;
 

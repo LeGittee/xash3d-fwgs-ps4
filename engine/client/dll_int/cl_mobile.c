@@ -124,6 +124,14 @@ static char *pfnParseFileSafe( char *data, char *buf, const int size, unsigned i
 	return COM_ParseFileSafe( data, buf, size, flags, len, NULL );
 }
 
+static void pfnVibrate2( float time, int low_freq, int high_freq, unsigned int flags )
+{
+	if( !vibration_enable.value || time < 0.0f )
+		return;
+
+	Platform_Vibrate2( time, low_freq, high_freq, flags );
+}
+
 static void GAME_EXPORT pfnSetCustomClientID( const char *id )
 {
 	// deprecated
@@ -144,7 +152,8 @@ static const mobile_engfuncs_t gMobileEngfuncs =
 	Sys_Warn,
 	Sys_GetNativeObject,
 	pfnSetCustomClientID,
-	pfnParseFileSafe
+	pfnParseFileSafe,
+	pfnVibrate2
 };
 
 qboolean Mobile_Init( void )
