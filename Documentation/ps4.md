@@ -103,7 +103,8 @@ Things that were checked on the console (firmware 13.02) and are easy to break:
 * psbc has no vertex fetch, vertex shaders read attributes from raw buffers by vertex index.
 * Indexed draws use our own `DRAW_INDEX_2` packet, opengnm's goes through a firmware helper.
 * Linear textures without mipmaps need rows aligned to 64 texels, mipmapped textures use
-  opengnm's layout.
+  opengnm's layout. Textures smaller than 64 texels in either dimension are uploaded without
+  mipmaps with the 64 texel aligned pitch.
 
 Command line options (`xash3d.cmdline`):
 

@@ -1111,6 +1111,11 @@ static int count_texture_levels( const gl_texture_t *t )
 	if( !gl.mipmaps )
 		return 1;
 
+	// linear texture rows must stay aligned to 64 texels; small textures keep
+	// only level 0 and get the aligned pitch in the single level path
+	if( w < 64 || h < 64 )
+		return 1;
+
 	if( gl.mipmaps == 1 && ( next_pow2( w ) != (uint32_t)w || next_pow2( h ) != (uint32_t)h ))
 		return 1;
 
@@ -1133,10 +1138,13 @@ static int count_texture_levels( const gl_texture_t *t )
 creates GPU memory for the texture and fills it from the shadow copies
 
 Linear aligned layout. Single level textures get rows aligned to 64 texels:
-opengnm's 16 gave slanted lines in the 460x80 menu logo. Mipmapped textures
-use opengnm's layout (pow2 padded levels, AddrLib rules), a texelFetch test on the
-console showed the texture unit reads a 256x256 texture exactly like that,
-my own guess with 64 texel rows on small levels didn't match. Other sizes
+opengnm's 16 gave slanted lines in the 460x80 menu logo. Textures smaller than
+64 texels in either dimension stay single level with the same pitch, because
+the mipmapped layout has pitches below the 64 texel alignment in the first
+levels (seen as horizontal bands on the 16x16 laserdot sprite). Other mipmapped
+textures use opengnm's layout (pow2 padded levels, AddrLib rules), a texelFetch
+test on the console showed the texture unit reads a 256x256 texture exactly like
+that, my own guess with 64 texel rows on small levels didn't match. Other sizes
 were checked by looking at maps and the menu.
 */
 static bool upload_texture( gl_texture_t *t )
